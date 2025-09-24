@@ -1,0 +1,64 @@
+:root{
+  --bg:#0e0f1a;
+  --fg:#00ffc2;
+  --accent:#ff6b6b;
+  --panel: rgba(255,255,255,0.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(180deg,#071028 0%, #0e0f1a 100%);
+  font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  color:#ddd;
+  padding:20px;
+}
+#gameContainer{
+  width:900px;
+  max-width:95vw;
+  background:var(--panel);
+  border-radius:10px;
+  padding:12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+}
+canvas{
+  display:block;
+  width:100%;
+  background: linear-gradient(180deg, #0a1b2b 0%, #102434 100%);
+  border-radius:6px;
+  image-rendering:pixelated;
+  cursor: pointer;
+}
+#hud{
+  margin-top:8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+#score{
+  font-weight:700;
+  color:var(--fg);
+}
+#message{
+  font-size:13px;
+  color:#bcd;
+  opacity:0.9;
+}
+#controls{
+  margin-top:8px;
+  display:flex;
+  justify-content:flex-end;
+}
+#restartBtn{
+  background:var(--accent);
+  color:white;
+  border:none;
+  padding:8px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:600;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+#restartBtn:active{transform:translateY(1px)}
