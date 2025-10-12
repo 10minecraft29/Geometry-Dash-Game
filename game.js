@@ -32,7 +32,12 @@
   let obstacles = [];
   let spawnTimer = 0;
   let spawnInterval = 1.2; // seconds
-  let speed = 320; // px/sec
+  // tuning constants
+  const BASE_SPEED = 260; // px/sec (starting obstacle speed)
+  let speed = BASE_SPEED;
+  const SPEED_ACCEL = 3; // px per second squared
+  const MAX_SPEED = 900; // safety cap
+  const SCORE_SCALE = 20; // larger -> slower score growth
 
   // Ground
   const groundY = H - 70;
@@ -49,11 +54,12 @@
     player.vy = 0;
     player.grounded = true;
     obstacles = [];
-    spawnTimer = 0;
-    spawnInterval = 1.2;
-    speed = 320;
+  spawnTimer = 0;
+  spawnInterval = 1.2;
+  speed = BASE_SPEED;
     msgEl.textContent = 'Click / Tap / Space to jump — Survive as long as you can';
-    loop();
+    // start the RAF loop so `loop` receives a proper timestamp argument
+    requestAnimationFrame(loop);
   }
 
   function gameOver(){
@@ -94,10 +100,50 @@
     const type = Math.random() < 0.6 ? 'block' : 'spike';
     const width = Math.floor(rand(28, 48));
     // spikes are short obstacles with triangular shape
-    const height = type === 'block' ? Math.floor(rand(36, 84)) : Math.floor(rand(34, 56));
+    let height = type === 'block' ? Math.floor(rand(36, 84)) : Math.floor(rand(34, 56));
     const y = groundY - height;
+
+    // --- Safeguards to avoid generating impassable obstacles ---
+    // Estimate player's max jump height using simple projectile motion (single jump)
+    // Using v^2 / (2*g) for vertical displacement from jump velocity (vy is negative when jumping)
+    const jumpV = -player.jumpVelocity; // positive magnitude
+    const maxJumpHeight = (jumpV * jumpV) / (2 * player.gravity);
+    // Add a small margin so obstacles slightly below the theoretical max are allowed
+    const JUMP_MARGIN = 6; // px
+
+    // If obstacle is taller than player can clear, reduce its height so it becomes passable
+    // But keep a minimum height so obstacles still present a challenge
+    const MIN_OBS_HEIGHT = 18;
+    const allowedMaxHeight = Math.min(player.size + Math.floor(maxJumpHeight) - JUMP_MARGIN, Math.floor(H * 0.6));
+    if (height > allowedMaxHeight){
+      height = Math.max(MIN_OBS_HEIGHT, allowedMaxHeight);
+    }
+
+    // Ensure horizontal spacing is enough for player to land and jump again if needed
+    // Estimate player's total air time for a full jump: t = 2 * jumpV / g
+    const airTime = (2 * jumpV) / player.gravity; // seconds
+    // Horizontal distance traveled while in air at current speed
+    const requiredGap = Math.max(120, Math.floor(speed * airTime * 0.9)); // px, with min gap
+    // If last obstacle exists, ensure new obstacle x is at least requiredGap away from last obstacle's right edge
+    const spawnX = W + 20;
+    if (obstacles.length){
+      const last = obstacles[obstacles.length - 1];
+      const lastRight = last.x + last.w;
+      // if last obstacle is too close to the spawn edge relative to requiredGap, push spawn further right
+      const minSpawnX = lastRight + requiredGap;
+      if (spawnX < minSpawnX){
+        // move the new obstacle further to the right to maintain gap
+        // place it at minSpawnX or slightly randomized after that
+        const extra = Math.floor(rand(0, 80));
+        obstacleX = minSpawnX + extra;
+      } else {
+        obstacleX = spawnX;
+      }
+    } else {
+      var obstacleX = spawnX;
+    }
     const obstacle = {
-      x: W + 20,
+      x: obstacleX,
       y,
       w: width,
       h: height,
@@ -109,13 +155,15 @@
 
   function update(dt){
     if (!running) return;
+    const dtSec = dt / 1000;
     elapsed += dt;
-    distance += (speed * dt) / 100; // scoring scaled down
+    // score increases based on distance/speed over time; SCORE_SCALE controls how fast score grows
+    distance += (speed * dtSec) / SCORE_SCALE;
     scoreEl.textContent = 'Score: ' + Math.floor(distance);
 
-    // increase difficulty slowly
-    speed += dt * 3; // accelerate slightly
-    spawnTimer += dt / 1000;
+    // increase difficulty slowly (use seconds for correct units)
+    speed = Math.min(MAX_SPEED, speed + SPEED_ACCEL * dtSec);
+    spawnTimer += dtSec;
     if (spawnTimer > spawnInterval){
       spawnTimer = 0;
       spawnInterval = Math.max(0.6, spawnInterval - 0.02); // min gap
